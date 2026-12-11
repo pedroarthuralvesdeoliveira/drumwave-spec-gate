@@ -1,0 +1,416 @@
+openapi: 3.0.3
+info:
+  title: DrumWave Lab · DW-101 Solicitação de dados com certificado
+  version: 1.0.0
+  description: >
+    Contrato congelado do ticket DW-101. O código tem que servir este contrato, não o contrário.
+    Fonte da verdade para o gate: qualquer caminho, status ou campo que não esteja aqui é desvio.
+paths:
+  /health:
+    get:
+      summary: Sonda de saúde
+      responses:
+        '200':
+          description: Aplicação de pé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /v1/data-requests:
+    post:
+      summary: Pessoa cria uma solicitação de dados para uma empresa
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDataRequest'
+      responses:
+        '201':
+          description: Solicitação criada, ou a mesma solicitação devolvida pela chave de idempotência
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataRequest'
+        '400':
+          description: Payload ou cabeçalho inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Ator não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Empresa não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/data-requests/{id}:
+    get:
+      summary: Lê uma solicitação
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Solicitação
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataRequest'
+        '401':
+          description: Ator não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Solicitação não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/data-requests/{id}/acceptance:
+    post:
+      summary: Empresa destinatária aceita a solicitação
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Solicitação aceita
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataRequest'
+        '401':
+          description: Ator não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Ator não é a empresa destinatária
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Solicitação não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Solicitação já certificada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/data-requests/{id}/certificates:
+    post:
+      summary: Empresa destinatária emite o certificado do pedido aceito
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueCertificate'
+      responses:
+        '201':
+          description: Certificado emitido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Certificate'
+        '401':
+          description: Ator não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Ator não é a empresa destinatária
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Solicitação não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Solicitação não aceita ou já certificada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Escopo fora do que foi pedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/data-requests/{id}/audit-events:
+    get:
+      summary: Trilha de auditoria da solicitação
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Eventos em ordem cronológica
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventList'
+        '401':
+          description: Ator não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Solicitação não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/certificates/{id}:
+    get:
+      summary: Lê um certificado
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Certificado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Certificate'
+        '401':
+          description: Ator não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Certificado não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/certificates/{id}/revocation:
+    post:
+      summary: Pessoa revoga o certificado
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Certificado revogado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Certificate'
+        '401':
+          description: Ator não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Ator não é a pessoa titular do certificado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Certificado não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Certificado já revogado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    CreateDataRequest:
+      type: object
+      required: [companyId, scope, purpose]
+      properties:
+        companyId:
+          type: string
+          format: uuid
+        scope:
+          type: array
+          items:
+            type: string
+            enum: [name, email, phone, address, purchase_history]
+        purpose:
+          type: string
+    IssueCertificate:
+      type: object
+      required: [dataRef, payloadHash, scope]
+      properties:
+        dataRef:
+          type: string
+        payloadHash:
+          type: string
+        scope:
+          type: array
+          items:
+            type: string
+            enum: [name, email, phone, address, purchase_history]
+    DataRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        subjectId:
+          type: string
+          format: uuid
+        companyId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [REQUESTED, ACCEPTED, CERTIFIED]
+        scope:
+          type: array
+          items:
+            type: string
+        purpose:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        acceptedAt:
+          type: string
+          format: date-time
+          nullable: true
+    Certificate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        subjectId:
+          type: string
+          format: uuid
+        companyId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [ACTIVE, REVOKED]
+        scope:
+          type: array
+          items:
+            type: string
+        dataRef:
+          type: string
+          nullable: true
+        payloadHash:
+          type: string
+          nullable: true
+        issuedAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+    AuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        certificateId:
+          type: string
+          format: uuid
+          nullable: true
+        type:
+          type: string
+          enum: [REQUEST_CREATED, REQUEST_ACCEPTED, CERTIFICATE_ISSUED, CERTIFICATE_REVOKED]
+        actorType:
+          type: string
+          enum: [SUBJECT, COMPANY]
+        actorId:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+    AuditEventList:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'

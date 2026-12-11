@@ -1,0 +1,125 @@
+ticket: DW-101
+title: Solicitação de dados com certificado
+version: 1
+status: draft
+frozenAt: null
+
+context:
+  source: site público da DrumWave (meusdados.drumwave.com.br) e descrição pública da vaga
+  premises:
+    - A pessoa pede à empresa os dados que ela tem sobre ela; quando a empresa aceita, os dados se ligam a um certificado que prova que são dela.
+    - A DrumWave não vende, não compartilha e não armazena os dados: o certificado registra como o dado é mantido, hospedado e autorizado, não o valor do dado.
+    - O valor cresce a cada solicitação aceita.
+  notInScope:
+    - Recusa da solicitação pela empresa
+    - Poupança de Dados e depósito de certificados
+    - Autenticação de produção (a POC usa uma chave de API por ator)
+
+problem: >
+  A pessoa não tem como provar, de forma auditável, que os dados que uma empresa mantém
+  sobre ela são dela, e a empresa não tem um caminho padronizado para aceitar esse pedido.
+  O ticket entrega o caminho solicitação, aceite e certificado, com trilha de auditoria.
+
+tbds:
+  - id: TBD-01
+    question: O certificado expira por tempo ou só por revogação?
+    status: open
+  - id: TBD-02
+    question: A empresa pode certificar só parte do escopo pedido?
+    status: open
+  - id: TBD-03
+    question: Quem pode revogar um certificado?
+    status: open
+
+businessRules:
+  - id: BR-001
+    text: O escopo do certificado nunca é maior que o escopo pedido pela pessoa.
+  - id: BR-002
+    text: Certificado só existe depois do aceite da empresa destinatária.
+  - id: BR-003
+    text: Certificado revogado não entrega mais a referência aos dados.
+  - id: BR-004
+    text: A mesma chave de idempotência devolve o mesmo pedido, sem duplicar.
+  - id: BR-005
+    text: Toda transição de estado gera um evento de auditoria na mesma transação.
+  - id: BR-006
+    text: Nenhum log da aplicação contém nome ou e-mail da pessoa.
+
+contract: specs/DW-101.contract.yaml
+
+scope:
+  allowed:
+    - api/src/**
+    - api/prisma/**
+  forbidden:
+    - gate/**
+    - specs/**
+    - agents/**
+    - .github/**
+    - web/**
+    - evidence/**
+
+acceptanceCriteria:
+  - id: AC-01
+    title: Criar solicitação
+    rule: BR-004
+    check: ac01-criar-solicitacao
+    given: uma pessoa autenticada e uma empresa cadastrada
+    when: POST /v1/data-requests com empresa, escopo e finalidade
+    then: 201 com status REQUESTED e escopo idêntico ao enviado; sem chave de idempotência, 400
+  - id: AC-02
+    title: Idempotência na criação
+    rule: BR-004
+    check: ac02-idempotencia
+    given: um pedido já criado com a chave K
+    when: POST /v1/data-requests repetido com a mesma chave K
+    then: mesmo id do primeiro pedido e uma única solicitação no banco
+  - id: AC-03
+    title: Aceite só pela empresa destinatária
+    rule: BR-002
+    check: ac03-aceite-destinataria
+    given: um pedido REQUESTED para a empresa X
+    when: a empresa X aceita e a empresa Y tenta aceitar
+    then: X recebe 200 com ACCEPTED; Y recebe 403 e o estado não muda
+  - id: AC-04
+    title: Sem certificado antes do aceite
+    rule: BR-002
+    check: ac04-certificado-exige-aceite
+    given: um pedido REQUESTED ainda não aceito
+    when: a empresa destinatária tenta certificar
+    then: 409 e nenhum certificado criado
+  - id: AC-05
+    title: Emitir certificado após o aceite
+    rule: BR-002
+    check: ac05-emitir-certificado
+    given: um pedido ACCEPTED
+    when: a empresa destinatária certifica com referência e hash do dado
+    then: 201 com status ACTIVE, escopo do pedido e o mesmo hash enviado
+  - id: AC-06
+    title: Escopo do certificado limitado ao pedido
+    rule: BR-001
+    check: ac06-escopo-limitado
+    given: um pedido ACCEPTED com escopo nome e e-mail
+    when: a empresa tenta certificar incluindo telefone
+    then: 422 e nenhum certificado criado; um subconjunto do escopo pedido é aceito
+  - id: AC-07
+    title: Revogação encerra a entrega
+    rule: BR-003
+    check: ac07-revogacao
+    given: um certificado ACTIVE
+    when: a pessoa revoga e lê o certificado de novo
+    then: status REVOKED e a referência aos dados não é devolvida; a empresa não consegue revogar
+  - id: AC-08
+    title: Uma única emissão por pedido
+    rule: BR-002
+    check: ac08-emissao-unica
+    given: um pedido ACCEPTED
+    when: duas certificações chegam ao mesmo tempo
+    then: um único certificado criado e a outra chamada recebe 409
+  - id: AC-09
+    title: Auditoria sem dado pessoal
+    rule: BR-005
+    check: ac09-auditoria-sem-pii
+    given: o fluxo completo de um pedido até a revogação
+    when: a auditoria e os logs da aplicação são lidos
+    then: um evento por transição, na ordem, e nenhum log com nome ou e-mail da pessoa
