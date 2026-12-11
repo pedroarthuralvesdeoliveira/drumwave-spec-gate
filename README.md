@@ -6,6 +6,8 @@ Painel: [drumwave-spec-gate.pedroarthuralvesdeoliveira1.workers.dev](https://dru
 
 Leitura de dois minutos: abra a execução **Entrega desviada** (já vem selecionada), veja os 8 achados com o passo HTTP que prova cada um, e abra o AC-04 para ver a requisição e a resposta gravadas pelo gate.
 
+![Painel do Spec Gate](docs/panel.png)
+
 ## A dor
 
 O agente começa certo e termina errado. Ele entrega a atividade inteira com base em um contexto que interpretou mal, e quem dirige os agentes precisa voltar várias vezes para validar antes de aceitar. Prazo e qualidade ficam no mesmo cabo de guerra.
