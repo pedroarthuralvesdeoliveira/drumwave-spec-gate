@@ -24,9 +24,9 @@ Gate vermelho bloqueia o merge no GitHub Actions.
 
 | Execução | Veredito | Critérios | Bloqueios | Tempo |
 |---|---|---|---|---|
-| Rascunho da spec, 3 TBDs abertos | bloqueada | 0 de 9 | 3 | 18 ms |
-| Entrega alinhada | passa | 9 de 9 | 0 | 6,2 s |
-| Entrega desviada | reprova | 5 de 9 | 8 | 2,6 s |
+| Rascunho da spec, 3 TBDs abertos | bloqueada | 0 de 9 | 3 | 22 ms |
+| Entrega alinhada | passa | 9 de 9 | 0 | 2,2 s |
+| Entrega desviada | reprova | 5 de 9 | 8 | 2,3 s |
 
 ## O que o gate pegou na entrega desviada
 
@@ -54,7 +54,7 @@ npx prisma migrate deploy
 npm run gate:all
 ```
 
-`gate:all` roda os três cenários e copia as evidências para `web/src/data`. Para o painel: `npm --prefix web install && npm --prefix web run build`.
+`gate:all` roda os três cenários e copia as evidências para `web/src/data`. Para o painel: `npm --prefix web install && npm --prefix web run build`. Para publicar o painel: `npx wrangler deploy`.
 
 A entrega alinhada está na branch `entrega-alinhada` e a desviada na `entrega-desviada`. As duas saem do mesmo commit de congelamento da spec, a tag `dw-101/spec-freeze`.
 
