@@ -5,6 +5,7 @@
   "description": "POC: gate que confere a entrega de um agente contra a spec congelada (ticket DW-101, solicitação de dados com certificado)",
   "license": "MIT",
   "scripts": {
+    "postinstall": "prisma generate",
     "build": "tsc -p tsconfig.json",
     "api": "node dist/api/src/main.js",
     "gate": "node dist/gate/src/cli.js",
