@@ -74,7 +74,8 @@ async function main(): Promise<void> {
   const start = Date.now();
   const spec = loadSpec(args.spec, args.specRef);
   const ref = gitSafe(['rev-parse', '--short', 'HEAD']);
-  const branch = gitSafe(['rev-parse', '--abbrev-ref', 'HEAD']);
+  const headBranch = gitSafe(['rev-parse', '--abbrev-ref', 'HEAD']);
+  const branch = headBranch === 'HEAD' && args.delivery !== 'HEAD' ? args.delivery : headBranch;
 
   const base: Evidence = {
     schema: 'spec-gate/evidence@1',

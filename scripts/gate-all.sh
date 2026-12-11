@@ -30,13 +30,14 @@ node dist/gate/src/cli.js \
 code_alinhada=$?
 
 worktree="${TMPDIR:-/tmp}/dw-entrega-desviada.$$"
-git worktree add -q "$worktree" entrega-desviada
+git worktree add -q --detach "$worktree" entrega-desviada 2>/dev/null || git worktree add -q --detach "$worktree" origin/entrega-desviada
 (
   cd "$worktree" &&
   npm ci --no-audit --no-fund >/dev/null &&
   npx prisma generate >/dev/null &&
   npm run build >/dev/null &&
   node dist/gate/src/cli.js \
+    --delivery entrega-desviada \
     --run-id desviada \
     --label "Entrega desviada" \
     --simulated \
