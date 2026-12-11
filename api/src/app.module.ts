@@ -1,17 +1,11 @@
-import { Controller, Get, Injectable, Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Controller, Get, Module } from '@nestjs/common';
 import { ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { PrismaClient } from '@prisma/client';
-
-@Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
-  async onModuleInit(): Promise<void> {
-    await this.$connect();
-  }
-
-  async onModuleDestroy(): Promise<void> {
-    await this.$disconnect();
-  }
-}
+import { ActorGuard } from './auth/actor.guard';
+import { CertificatesController } from './certificates/certificates.controller';
+import { CertificatesService } from './certificates/certificates.service';
+import { DataRequestsController } from './data-requests/data-requests.controller';
+import { DataRequestsService } from './data-requests/data-requests.service';
+import { PrismaService } from './prisma.service';
 
 class HealthDto {
   @ApiProperty()
@@ -29,8 +23,8 @@ export class HealthController {
 }
 
 @Module({
-  controllers: [HealthController],
-  providers: [PrismaService],
+  controllers: [HealthController, DataRequestsController, CertificatesController],
+  providers: [PrismaService, ActorGuard, DataRequestsService, CertificatesService],
   exports: [PrismaService],
 })
 export class AppModule {}
