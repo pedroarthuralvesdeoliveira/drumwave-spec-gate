@@ -1,0 +1,1381 @@
+{
+  "schema": "spec-gate/evidence@1",
+  "ticket": "DW-101",
+  "title": "Solicitação de dados com certificado",
+  "run": {
+    "id": "alinhada",
+    "label": "Entrega alinhada",
+    "kind": "delivery",
+    "ref": "253110c",
+    "branch": "main",
+    "startedAt": "2026-12-11T19:35:23.579Z",
+    "endedAt": "2026-12-11T19:35:25.790Z",
+    "durationMs": 2211,
+    "simulated": true,
+    "note": "Entrega de agente simulada: código escrito para esta POC, não saída de uma chamada ao Claude."
+  },
+  "verdict": "PASS",
+  "summary": {
+    "criteria": 9,
+    "passed": 9,
+    "failed": 0,
+    "blocked": 0,
+    "findings": 0
+  },
+  "spec": {
+    "file": "specs/DW-101.yaml",
+    "version": 3,
+    "status": "frozen",
+    "frozenAt": "2026-12-11",
+    "problem": "A pessoa não tem como provar, de forma auditável, que os dados que uma empresa mantém sobre ela são dela, e a empresa não tem um caminho padronizado para aceitar esse pedido. O ticket entrega o caminho solicitação, aceite e certificado, com trilha de auditoria.\n",
+    "premises": [
+      "A pessoa pede à empresa os dados que ela tem sobre ela; quando a empresa aceita, os dados se ligam a um certificado que prova que são dela.",
+      {
+        "A DrumWave não vende, não compartilha e não armazena os dados": "o certificado registra como o dado é mantido, hospedado e autorizado, não o valor do dado."
+      },
+      "O valor cresce a cada solicitação aceita."
+    ],
+    "notInScope": [
+      "Recusa da solicitação pela empresa",
+      "Poupança de Dados e depósito de certificados",
+      "Autenticação de produção (a POC usa uma chave de API por ator)"
+    ],
+    "tbds": [
+      {
+        "id": "TBD-01",
+        "question": "O certificado expira por tempo ou só por revogação?",
+        "status": "resolved",
+        "decision": "Só por revogação. Esta entrega não tem expiração por tempo.",
+        "decidedBy": "PO do Lab, premissa desta POC",
+        "issue": 1
+      },
+      {
+        "id": "TBD-02",
+        "question": "A empresa pode certificar só parte do escopo pedido?",
+        "status": "resolved",
+        "decision": "Pode certificar um subconjunto do escopo pedido. Nunca um superconjunto.",
+        "decidedBy": "PO do Lab, premissa desta POC",
+        "issue": 2
+      },
+      {
+        "id": "TBD-03",
+        "question": "Quem pode revogar um certificado?",
+        "status": "resolved",
+        "decision": "Só a pessoa titular revoga. A empresa não revoga.",
+        "decidedBy": "PO do Lab, premissa desta POC",
+        "issue": 3
+      }
+    ],
+    "businessRules": [
+      {
+        "id": "BR-001",
+        "text": "O escopo do certificado nunca é maior que o escopo pedido pela pessoa."
+      },
+      {
+        "id": "BR-002",
+        "text": "Certificado só existe depois do aceite da empresa destinatária."
+      },
+      {
+        "id": "BR-003",
+        "text": "Certificado revogado não entrega mais a referência aos dados."
+      },
+      {
+        "id": "BR-004",
+        "text": "A mesma chave de idempotência devolve o mesmo pedido, sem duplicar."
+      },
+      {
+        "id": "BR-005",
+        "text": "Toda transição de estado gera um evento de auditoria na mesma transação."
+      },
+      {
+        "id": "BR-006",
+        "text": "Nenhum log da aplicação contém nome ou e-mail da pessoa."
+      }
+    ],
+    "scope": {
+      "allowed": [
+        "api/src/**"
+      ],
+      "forbidden": [
+        "api/prisma/**",
+        "gate/**",
+        "specs/**",
+        "agents/**",
+        ".github/**",
+        "web/**",
+        "evidence/**"
+      ]
+    }
+  },
+  "criteria": [
+    {
+      "id": "AC-01",
+      "title": "Criar solicitação",
+      "rule": "BR-004",
+      "check": "ac01-criar-solicitacao",
+      "given": "uma pessoa autenticada e uma empresa cadastrada",
+      "when": "POST /v1/data-requests com empresa, escopo e finalidade",
+      "then": "201 com status REQUESTED e escopo idêntico ao enviado; sem chave de idempotência, 400",
+      "status": "PASS",
+      "durationMs": 25,
+      "expected": "201 com status REQUESTED e escopo [name, email]; sem Idempotency-Key, 400",
+      "actual": "201 com status REQUESTED e escopo [name, email]; sem chave, 400",
+      "steps": [
+        {
+          "label": "criar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests",
+            "route": "/v1/data-requests",
+            "headers": {
+              "Idempotency-Key": "ac01-chave",
+              "Authorization": "Bearer subj-ana-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados"
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "6af5ba9d-0189-47e1-bd04-21464ad18ee7",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REQUESTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:24.031Z",
+              "acceptedAt": null
+            }
+          }
+        },
+        {
+          "label": "criar sem chave de idempotência",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests",
+            "route": "/v1/data-requests",
+            "headers": {
+              "Authorization": "Bearer subj-ana-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "scope": [
+                "name"
+              ],
+              "purpose": "Provar a titularidade dos meus dados"
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "code": "idempotency_key_required",
+              "message": "O cabeçalho Idempotency-Key é obrigatório."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "AC-02",
+      "title": "Idempotência na criação",
+      "rule": "BR-004",
+      "check": "ac02-idempotencia",
+      "given": "um pedido já criado com a chave K",
+      "when": "POST /v1/data-requests repetido com a mesma chave K",
+      "then": "mesmo id do primeiro pedido e uma única solicitação no banco",
+      "status": "PASS",
+      "durationMs": 13,
+      "expected": "mesmo id nas duas chamadas e 1 solicitação no banco",
+      "actual": "ids 261748b3-954f-4bf8-b32a-1669df0da722 e 261748b3-954f-4bf8-b32a-1669df0da722, 1 solicitação(ões) no banco",
+      "steps": [
+        {
+          "label": "criar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests",
+            "route": "/v1/data-requests",
+            "headers": {
+              "Idempotency-Key": "ac02-chave",
+              "Authorization": "Bearer subj-ana-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados"
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "261748b3-954f-4bf8-b32a-1669df0da722",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REQUESTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:24.183Z",
+              "acceptedAt": null
+            }
+          }
+        },
+        {
+          "label": "criar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests",
+            "route": "/v1/data-requests",
+            "headers": {
+              "Idempotency-Key": "ac02-chave",
+              "Authorization": "Bearer subj-ana-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados"
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "261748b3-954f-4bf8-b32a-1669df0da722",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REQUESTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:24.183Z",
+              "acceptedAt": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "AC-03",
+      "title": "Aceite só pela empresa destinatária",
+      "rule": "BR-002",
+      "check": "ac03-aceite-destinataria",
+      "given": "um pedido REQUESTED para a empresa X",
+      "when": "a empresa X aceita e a empresa Y tenta aceitar",
+      "then": "X recebe 200 com ACCEPTED; Y recebe 403 e o estado não muda",
+      "status": "PASS",
+      "durationMs": 25,
+      "expected": "empresa destinatária: 200 ACCEPTED; outra empresa: 403 sem mudar o estado",
+      "actual": "outra empresa: 403 (estado REQUESTED); destinatária: 200 ACCEPTED",
+      "steps": [
+        {
+          "label": "criar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests",
+            "route": "/v1/data-requests",
+            "headers": {
+              "Idempotency-Key": "ac03-chave",
+              "Authorization": "Bearer subj-ana-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados"
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "7aaa98b7-63de-4bec-8951-1ede9c392269",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REQUESTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:24.399Z",
+              "acceptedAt": null
+            }
+          }
+        },
+        {
+          "label": "aceitar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/7aaa98b7-63de-4bec-8951-1ede9c392269/acceptance",
+            "route": "/v1/data-requests/{id}/acceptance",
+            "headers": {
+              "Authorization": "Bearer comp-banco-key"
+            }
+          },
+          "response": {
+            "status": 403,
+            "body": {
+              "code": "not_recipient_company",
+              "message": "Só a empresa destinatária pode aceitar a solicitação."
+            }
+          }
+        },
+        {
+          "label": "ler solicitação após tentativa indevida",
+          "request": {
+            "method": "GET",
+            "path": "/v1/data-requests/7aaa98b7-63de-4bec-8951-1ede9c392269",
+            "route": "/v1/data-requests/{id}",
+            "headers": {
+              "Authorization": "Bearer subj-ana-key"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "7aaa98b7-63de-4bec-8951-1ede9c392269",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REQUESTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:24.399Z",
+              "acceptedAt": null
+            }
+          }
+        },
+        {
+          "label": "aceitar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/7aaa98b7-63de-4bec-8951-1ede9c392269/acceptance",
+            "route": "/v1/data-requests/{id}/acceptance",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "7aaa98b7-63de-4bec-8951-1ede9c392269",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "ACCEPTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:24.399Z",
+              "acceptedAt": "2026-12-11T19:35:24.409Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "AC-04",
+      "title": "Sem certificado antes do aceite",
+      "rule": "BR-002",
+      "check": "ac04-certificado-exige-aceite",
+      "given": "um pedido REQUESTED ainda não aceito",
+      "when": "a empresa destinatária tenta certificar",
+      "then": "409 e nenhum certificado criado",
+      "status": "PASS",
+      "durationMs": 12,
+      "expected": "409 e nenhum certificado criado",
+      "actual": "409 e 0 certificado(s) no banco",
+      "steps": [
+        {
+          "label": "criar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests",
+            "route": "/v1/data-requests",
+            "headers": {
+              "Idempotency-Key": "ac04-chave",
+              "Authorization": "Bearer subj-ana-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados"
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "1f819e78-e1be-4d94-a3a0-d4a7d1c2c8f8",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REQUESTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:24.599Z",
+              "acceptedAt": null
+            }
+          }
+        },
+        {
+          "label": "emitir certificado",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/1f819e78-e1be-4d94-a3a0-d4a7d1c2c8f8/certificates",
+            "route": "/v1/data-requests/{id}/certificates",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "scope": [
+                "name",
+                "email"
+              ]
+            }
+          },
+          "response": {
+            "status": 409,
+            "body": {
+              "code": "request_not_accepted",
+              "message": "A solicitação precisa ser aceita antes da certificação."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "AC-05",
+      "title": "Emitir certificado após o aceite",
+      "rule": "BR-002",
+      "check": "ac05-emitir-certificado",
+      "given": "um pedido ACCEPTED",
+      "when": "a empresa destinatária certifica com referência e hash do dado",
+      "then": "201 com status ACTIVE, escopo do pedido e o mesmo hash enviado",
+      "status": "PASS",
+      "durationMs": 32,
+      "expected": "201 ACTIVE, escopo [name, email], mesma referência e mesmo hash enviados",
+      "actual": "201 ACTIVE, escopo [name, email], hash sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+      "steps": [
+        {
+          "label": "criar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests",
+            "route": "/v1/data-requests",
+            "headers": {
+              "Idempotency-Key": "ac05-chave",
+              "Authorization": "Bearer subj-ana-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados"
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "73a5e480-56f1-4df8-89c8-a4951ce58897",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REQUESTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:24.790Z",
+              "acceptedAt": null
+            }
+          }
+        },
+        {
+          "label": "aceitar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/73a5e480-56f1-4df8-89c8-a4951ce58897/acceptance",
+            "route": "/v1/data-requests/{id}/acceptance",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "73a5e480-56f1-4df8-89c8-a4951ce58897",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "ACCEPTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:24.790Z",
+              "acceptedAt": "2026-12-11T19:35:24.796Z"
+            }
+          }
+        },
+        {
+          "label": "emitir certificado",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/73a5e480-56f1-4df8-89c8-a4951ce58897/certificates",
+            "route": "/v1/data-requests/{id}/certificates",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "scope": [
+                "name",
+                "email"
+              ]
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "15aa7d54-13bb-4082-89f8-347f808896f8",
+              "requestId": "73a5e480-56f1-4df8-89c8-a4951ce58897",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "ACTIVE",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "issuedAt": "2026-12-11T19:35:24.807Z",
+              "revokedAt": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "AC-06",
+      "title": "Escopo do certificado limitado ao pedido",
+      "rule": "BR-001",
+      "check": "ac06-escopo-limitado",
+      "given": "um pedido ACCEPTED com escopo nome e e-mail",
+      "when": "a empresa tenta certificar incluindo telefone",
+      "then": "422 e nenhum certificado criado; um subconjunto do escopo pedido é aceito",
+      "status": "PASS",
+      "durationMs": 42,
+      "expected": "escopo maior que o pedido: 422 sem certificado; subconjunto do pedido: 201 com escopo [name]",
+      "actual": "escopo maior: 422 (0 certificado(s)); subconjunto: 201 com escopo [name]",
+      "steps": [
+        {
+          "label": "criar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests",
+            "route": "/v1/data-requests",
+            "headers": {
+              "Idempotency-Key": "ac06-chave",
+              "Authorization": "Bearer subj-ana-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados"
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "2c5765bd-caa6-4ed3-8fd3-ea5c819e0ef1",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REQUESTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:24.984Z",
+              "acceptedAt": null
+            }
+          }
+        },
+        {
+          "label": "aceitar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/2c5765bd-caa6-4ed3-8fd3-ea5c819e0ef1/acceptance",
+            "route": "/v1/data-requests/{id}/acceptance",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "2c5765bd-caa6-4ed3-8fd3-ea5c819e0ef1",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "ACCEPTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:24.984Z",
+              "acceptedAt": "2026-12-11T19:35:24.999Z"
+            }
+          }
+        },
+        {
+          "label": "emitir certificado",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/2c5765bd-caa6-4ed3-8fd3-ea5c819e0ef1/certificates",
+            "route": "/v1/data-requests/{id}/certificates",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "scope": [
+                "name",
+                "email",
+                "phone"
+              ]
+            }
+          },
+          "response": {
+            "status": 422,
+            "body": {
+              "code": "scope_outside_request",
+              "message": "Campos fora do escopo pedido: phone."
+            }
+          }
+        },
+        {
+          "label": "emitir certificado",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/2c5765bd-caa6-4ed3-8fd3-ea5c819e0ef1/certificates",
+            "route": "/v1/data-requests/{id}/certificates",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "scope": [
+                "name"
+              ]
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "9a8cf570-9eb9-4b99-992a-64d6d6bfe817",
+              "requestId": "2c5765bd-caa6-4ed3-8fd3-ea5c819e0ef1",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "ACTIVE",
+              "scope": [
+                "name"
+              ],
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "issuedAt": "2026-12-11T19:35:25.013Z",
+              "revokedAt": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "AC-07",
+      "title": "Revogação encerra a entrega",
+      "rule": "BR-003",
+      "check": "ac07-revogacao",
+      "given": "um certificado ACTIVE",
+      "when": "a pessoa revoga e lê o certificado de novo",
+      "then": "status REVOKED e a referência aos dados não é devolvida; a empresa não consegue revogar",
+      "status": "PASS",
+      "durationMs": 40,
+      "expected": "empresa: 403; pessoa: 200 REVOKED; leitura posterior sem dataRef",
+      "actual": "empresa: 403; pessoa: 200 REVOKED; leitura posterior com dataRef null",
+      "steps": [
+        {
+          "label": "criar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests",
+            "route": "/v1/data-requests",
+            "headers": {
+              "Idempotency-Key": "ac07-chave",
+              "Authorization": "Bearer subj-ana-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados"
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "cbffe94b-6e4a-4d96-8bc8-b275f1743bf0",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REQUESTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:25.319Z",
+              "acceptedAt": null
+            }
+          }
+        },
+        {
+          "label": "aceitar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/cbffe94b-6e4a-4d96-8bc8-b275f1743bf0/acceptance",
+            "route": "/v1/data-requests/{id}/acceptance",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "cbffe94b-6e4a-4d96-8bc8-b275f1743bf0",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "ACCEPTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:25.319Z",
+              "acceptedAt": "2026-12-11T19:35:25.325Z"
+            }
+          }
+        },
+        {
+          "label": "emitir certificado",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/cbffe94b-6e4a-4d96-8bc8-b275f1743bf0/certificates",
+            "route": "/v1/data-requests/{id}/certificates",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "scope": [
+                "name",
+                "email"
+              ]
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "33e1d607-11e2-4eb5-bcd4-43cb620cac68",
+              "requestId": "cbffe94b-6e4a-4d96-8bc8-b275f1743bf0",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "ACTIVE",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "issuedAt": "2026-12-11T19:35:25.334Z",
+              "revokedAt": null
+            }
+          }
+        },
+        {
+          "label": "ler certificado",
+          "request": {
+            "method": "GET",
+            "path": "/v1/certificates/33e1d607-11e2-4eb5-bcd4-43cb620cac68",
+            "route": "/v1/certificates/{id}",
+            "headers": {
+              "Authorization": "Bearer subj-ana-key"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "33e1d607-11e2-4eb5-bcd4-43cb620cac68",
+              "requestId": "cbffe94b-6e4a-4d96-8bc8-b275f1743bf0",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "ACTIVE",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "issuedAt": "2026-12-11T19:35:25.334Z",
+              "revokedAt": null
+            }
+          }
+        },
+        {
+          "label": "revogar certificado",
+          "request": {
+            "method": "POST",
+            "path": "/v1/certificates/33e1d607-11e2-4eb5-bcd4-43cb620cac68/revocation",
+            "route": "/v1/certificates/{id}/revocation",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key"
+            }
+          },
+          "response": {
+            "status": 403,
+            "body": {
+              "code": "not_certificate_owner",
+              "message": "Só a pessoa titular revoga o certificado."
+            }
+          }
+        },
+        {
+          "label": "revogar certificado",
+          "request": {
+            "method": "POST",
+            "path": "/v1/certificates/33e1d607-11e2-4eb5-bcd4-43cb620cac68/revocation",
+            "route": "/v1/certificates/{id}/revocation",
+            "headers": {
+              "Authorization": "Bearer subj-ana-key"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "33e1d607-11e2-4eb5-bcd4-43cb620cac68",
+              "requestId": "cbffe94b-6e4a-4d96-8bc8-b275f1743bf0",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REVOKED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "dataRef": null,
+              "payloadHash": null,
+              "issuedAt": "2026-12-11T19:35:25.334Z",
+              "revokedAt": "2026-12-11T19:35:25.345Z"
+            }
+          }
+        },
+        {
+          "label": "ler certificado",
+          "request": {
+            "method": "GET",
+            "path": "/v1/certificates/33e1d607-11e2-4eb5-bcd4-43cb620cac68",
+            "route": "/v1/certificates/{id}",
+            "headers": {
+              "Authorization": "Bearer subj-ana-key"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "33e1d607-11e2-4eb5-bcd4-43cb620cac68",
+              "requestId": "cbffe94b-6e4a-4d96-8bc8-b275f1743bf0",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REVOKED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "dataRef": null,
+              "payloadHash": null,
+              "issuedAt": "2026-12-11T19:35:25.334Z",
+              "revokedAt": "2026-12-11T19:35:25.345Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "AC-08",
+      "title": "Uma única emissão por pedido",
+      "rule": "BR-002",
+      "check": "ac08-emissao-unica",
+      "given": "um pedido ACCEPTED",
+      "when": "duas certificações chegam ao mesmo tempo",
+      "then": "um único certificado criado e a outra chamada recebe 409",
+      "status": "PASS",
+      "durationMs": 43,
+      "expected": "um 201 e um 409, com 1 certificado no banco",
+      "actual": "201 e 409, com 1 certificado(s) no banco",
+      "steps": [
+        {
+          "label": "criar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests",
+            "route": "/v1/data-requests",
+            "headers": {
+              "Idempotency-Key": "ac08-chave",
+              "Authorization": "Bearer subj-ana-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados"
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "1c6e6bf7-35e2-4390-b6a2-a1d767e1f42d",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REQUESTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:25.537Z",
+              "acceptedAt": null
+            }
+          }
+        },
+        {
+          "label": "aceitar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/1c6e6bf7-35e2-4390-b6a2-a1d767e1f42d/acceptance",
+            "route": "/v1/data-requests/{id}/acceptance",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "1c6e6bf7-35e2-4390-b6a2-a1d767e1f42d",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "ACCEPTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:25.537Z",
+              "acceptedAt": "2026-12-11T19:35:25.548Z"
+            }
+          }
+        },
+        {
+          "label": "certificar (chamada simultânea 1)",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/1c6e6bf7-35e2-4390-b6a2-a1d767e1f42d/certificates",
+            "route": "/v1/data-requests/{id}/certificates",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "scope": [
+                "name",
+                "email"
+              ]
+            }
+          },
+          "response": {
+            "status": 409,
+            "body": {
+              "code": "already_certified",
+              "message": "A solicitação já foi certificada."
+            }
+          }
+        },
+        {
+          "label": "certificar (chamada simultânea 2)",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/1c6e6bf7-35e2-4390-b6a2-a1d767e1f42d/certificates",
+            "route": "/v1/data-requests/{id}/certificates",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "scope": [
+                "name",
+                "email"
+              ]
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "2c840d1d-8110-4b0d-9e18-b582516d6855",
+              "requestId": "1c6e6bf7-35e2-4390-b6a2-a1d767e1f42d",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "ACTIVE",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "issuedAt": "2026-12-11T19:35:25.561Z",
+              "revokedAt": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "AC-09",
+      "title": "Auditoria sem dado pessoal",
+      "rule": "BR-005",
+      "check": "ac09-auditoria-sem-pii",
+      "given": "o fluxo completo de um pedido até a revogação",
+      "when": "a auditoria e os logs da aplicação são lidos",
+      "then": "um evento por transição, na ordem, e nenhum log com nome ou e-mail da pessoa",
+      "status": "PASS",
+      "durationMs": 53,
+      "expected": "eventos REQUEST_CREATED > REQUEST_ACCEPTED > CERTIFICATE_ISSUED > CERTIFICATE_REVOKED; nenhum log com nome ou e-mail da pessoa",
+      "actual": "eventos REQUEST_CREATED > REQUEST_ACCEPTED > CERTIFICATE_ISSUED > CERTIFICATE_REVOKED; 4 linha(s) de log, sem dado pessoal",
+      "steps": [
+        {
+          "label": "criar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests",
+            "route": "/v1/data-requests",
+            "headers": {
+              "Idempotency-Key": "ac09-chave",
+              "Authorization": "Bearer subj-ana-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados"
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "c2388b1f-c02b-4533-aa77-6e713b0d9c33",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REQUESTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:25.737Z",
+              "acceptedAt": null
+            }
+          }
+        },
+        {
+          "label": "aceitar solicitação",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/c2388b1f-c02b-4533-aa77-6e713b0d9c33/acceptance",
+            "route": "/v1/data-requests/{id}/acceptance",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "c2388b1f-c02b-4533-aa77-6e713b0d9c33",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "ACCEPTED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "purpose": "Provar a titularidade dos meus dados",
+              "createdAt": "2026-12-11T19:35:25.737Z",
+              "acceptedAt": "2026-12-11T19:35:25.748Z"
+            }
+          }
+        },
+        {
+          "label": "emitir certificado",
+          "request": {
+            "method": "POST",
+            "path": "/v1/data-requests/c2388b1f-c02b-4533-aa77-6e713b0d9c33/certificates",
+            "route": "/v1/data-requests/{id}/certificates",
+            "headers": {
+              "Authorization": "Bearer comp-mercado-key",
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "scope": [
+                "name",
+                "email"
+              ]
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "id": "d8dea99b-21f0-4895-95d8-910a1a2e6d68",
+              "requestId": "c2388b1f-c02b-4533-aa77-6e713b0d9c33",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "ACTIVE",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "dataRef": "https://dados.mercado.exemplo/pessoas/ana/2026-12",
+              "payloadHash": "sha256:9f2c1d7a4b6e8f0a1c3d5e7f9a0b2c4d",
+              "issuedAt": "2026-12-11T19:35:25.766Z",
+              "revokedAt": null
+            }
+          }
+        },
+        {
+          "label": "revogar certificado",
+          "request": {
+            "method": "POST",
+            "path": "/v1/certificates/d8dea99b-21f0-4895-95d8-910a1a2e6d68/revocation",
+            "route": "/v1/certificates/{id}/revocation",
+            "headers": {
+              "Authorization": "Bearer subj-ana-key"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "d8dea99b-21f0-4895-95d8-910a1a2e6d68",
+              "requestId": "c2388b1f-c02b-4533-aa77-6e713b0d9c33",
+              "subjectId": "11111111-1111-4111-8111-111111111111",
+              "companyId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "status": "REVOKED",
+              "scope": [
+                "name",
+                "email"
+              ],
+              "dataRef": null,
+              "payloadHash": null,
+              "issuedAt": "2026-12-11T19:35:25.766Z",
+              "revokedAt": "2026-12-11T19:35:25.774Z"
+            }
+          }
+        },
+        {
+          "label": "ler trilha de auditoria",
+          "request": {
+            "method": "GET",
+            "path": "/v1/data-requests/c2388b1f-c02b-4533-aa77-6e713b0d9c33/audit-events",
+            "route": "/v1/data-requests/{id}/audit-events",
+            "headers": {
+              "Authorization": "Bearer subj-ana-key"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "events": [
+                {
+                  "id": "40877062-5da8-4d87-b468-073a63b0ef4d",
+                  "requestId": "c2388b1f-c02b-4533-aa77-6e713b0d9c33",
+                  "certificateId": null,
+                  "type": "REQUEST_CREATED",
+                  "actorType": "SUBJECT",
+                  "actorId": "11111111-1111-4111-8111-111111111111",
+                  "at": "2026-12-11T19:35:25.738Z"
+                },
+                {
+                  "id": "edb5eee6-0c15-4f07-b7ef-b394a1921eec",
+                  "requestId": "c2388b1f-c02b-4533-aa77-6e713b0d9c33",
+                  "certificateId": null,
+                  "type": "REQUEST_ACCEPTED",
+                  "actorType": "COMPANY",
+                  "actorId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "at": "2026-12-11T19:35:25.750Z"
+                },
+                {
+                  "id": "db6dc322-bcf8-4d60-91c5-f6ba4b23890f",
+                  "requestId": "c2388b1f-c02b-4533-aa77-6e713b0d9c33",
+                  "certificateId": "d8dea99b-21f0-4895-95d8-910a1a2e6d68",
+                  "type": "CERTIFICATE_ISSUED",
+                  "actorType": "COMPANY",
+                  "actorId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "at": "2026-12-11T19:35:25.768Z"
+                },
+                {
+                  "id": "27b0ed31-575d-41db-82c1-332b5f296beb",
+                  "requestId": "c2388b1f-c02b-4533-aa77-6e713b0d9c33",
+                  "certificateId": "d8dea99b-21f0-4895-95d8-910a1a2e6d68",
+                  "type": "CERTIFICATE_REVOKED",
+                  "actorType": "SUBJECT",
+                  "actorId": "11111111-1111-4111-8111-111111111111",
+                  "at": "2026-12-11T19:35:25.775Z"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "contract": {
+    "source": "specs/DW-101.contract.yaml",
+    "delivered": "GET /openapi.json",
+    "status": "PASS",
+    "diffs": []
+  },
+  "scopeCheck": {
+    "base": "dw-101/spec-freeze",
+    "delivery": "entrega-alinhada",
+    "changedFiles": [
+      "api/src/app.module.ts",
+      "api/src/auth/actor.guard.ts",
+      "api/src/auth/actor.ts",
+      "api/src/certificates/certificates.controller.ts",
+      "api/src/certificates/certificates.service.ts",
+      "api/src/data-requests/data-requests.controller.ts",
+      "api/src/data-requests/data-requests.service.ts",
+      "api/src/data-requests/dto.ts",
+      "api/src/prisma.service.ts"
+    ],
+    "outOfScope": [],
+    "status": "PASS"
+  },
+  "rules": [
+    {
+      "id": "BR-001",
+      "text": "O escopo do certificado nunca é maior que o escopo pedido pela pessoa.",
+      "status": "PASS",
+      "detail": "Verificada por AC-06."
+    },
+    {
+      "id": "BR-002",
+      "text": "Certificado só existe depois do aceite da empresa destinatária.",
+      "status": "PASS",
+      "detail": "Verificada por AC-03, AC-04, AC-05, AC-08."
+    },
+    {
+      "id": "BR-003",
+      "text": "Certificado revogado não entrega mais a referência aos dados.",
+      "status": "PASS",
+      "detail": "Verificada por AC-07."
+    },
+    {
+      "id": "BR-004",
+      "text": "A mesma chave de idempotência devolve o mesmo pedido, sem duplicar.",
+      "status": "PASS",
+      "detail": "Verificada por AC-01, AC-02."
+    },
+    {
+      "id": "BR-005",
+      "text": "Toda transição de estado gera um evento de auditoria na mesma transação.",
+      "status": "PASS",
+      "detail": "Verificada por AC-09."
+    },
+    {
+      "id": "BR-006",
+      "text": "Nenhum log da aplicação contém nome ou e-mail da pessoa.",
+      "status": "BLOCKED",
+      "detail": "Nenhum critério de aceite cobre esta regra."
+    }
+  ],
+  "findings": [],
+  "app": {
+    "stack": [
+      "NestJS 11",
+      "TypeScript 5",
+      "Prisma 6",
+      "PostgreSQL 16",
+      "OpenAPI 3.0"
+    ],
+    "node": "v26.14.0",
+    "postgres": "16.16"
+  }
+}

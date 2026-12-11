@@ -1,0 +1,25 @@
+{
+  "schema": "spec-gate/evidence@1",
+  "ticket": "DW-101",
+  "title": "Solicitação de dados com certificado",
+  "run": {
+    "id": "tbd-aberto",
+    "label": "Rascunho da spec, 3 TBDs abertos",
+    "kind": "pre-check",
+    "ref": "253110c",
+    "branch": "main",
+    "startedAt": "2026-12-11T19:35:23.314Z",
+    "endedAt": "2026-12-11T19:35:23.336Z",
+    "durationMs": 22,
+    "simulated": false,
+    "note": "Spec v1, antes das decisões registradas nas issues #1, #2 e #3. O gate não sobe a aplicação nem chama o agente."
+  },
+  "verdict": "BLOCKED",
+  "summary": {
+    "criteria": 9,
+    "passed": 0,
+    "failed": 0,
+    "blocked": 9,
+    "findings": 3
+  }
+}

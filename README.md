@@ -2,7 +2,9 @@
 
 POC de Pedro Oliveira para o DrumWave Lab. O gate confere a entrega de um agente de IA contra a spec congelada de um ticket e diz, em uma página, o que está fora.
 
-Painel: [drumwave-spec-gate.pages.dev](https://drumwave-spec-gate.pages.dev)
+Painel: [drumwave-spec-gate.pedroarthuralvesdeoliveira1.workers.dev](https://drumwave-spec-gate.pedroarthuralvesdeoliveira1.workers.dev)
+
+Leitura de dois minutos: abra a execução **Entrega desviada** (já vem selecionada), veja os 8 achados com o passo HTTP que prova cada um, e abra o AC-04 para ver a requisição e a resposta gravadas pelo gate.
 
 ## A dor
 
@@ -18,7 +20,9 @@ Cinco fases, nesta ordem:
 4. **Critérios de aceite.** Cada critério da spec tem uma verificação executável, que roda contra a API entregue e grava request e response.
 5. **Evidência.** Um JSON por execução, com o veredito e a prova de cada item.
 
-Gate vermelho bloqueia o merge no GitHub Actions.
+Gate vermelho bloqueia o merge no GitHub Actions. O workflow está em `.github/workflows/gate.yml` e roda o mesmo comando do `npm run gate:all` contra um PostgreSQL de serviço.
+
+> **Estado do CI:** os três últimos pushes ficaram com o run vermelho por bloqueio de cobrança na conta do GitHub ("The job was not started because your account is locked due to a billing issue"). O workflow em si não chegou a rodar. A saída dos três cenários abaixo veio do gate rodando localmente, com o mesmo comando. Para ligar o CI, falta regularizar o pagamento do Actions.
 
 ## Os três cenários
 
