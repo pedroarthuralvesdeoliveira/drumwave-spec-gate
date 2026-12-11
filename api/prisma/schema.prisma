@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DataRequestStatus {
+  REQUESTED
+  ACCEPTED
+  CERTIFIED
+}
+
+enum CertificateStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum AuditEventType {
+  REQUEST_CREATED
+  REQUEST_ACCEPTED
+  CERTIFICATE_ISSUED
+  CERTIFICATE_REVOKED
+}
+
+enum ActorType {
+  SUBJECT
+  COMPANY
+}
+
+enum DataField {
+  name
+  email
+  phone
+  address
+  purchase_history
+}
+
+model Subject {
+  id           String        @id @default(uuid()) @db.Uuid
+  name         String
+  email        String        @unique
+  apiKey       String        @unique @map("api_key")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  requests     DataRequest[]
+  certificates Certificate[]
+
+  @@map("subjects")
+}
+
+model Company {
+  id           String        @id @default(uuid()) @db.Uuid
+  name         String
+  cnpj         String        @unique
+  apiKey       String        @unique @map("api_key")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  requests     DataRequest[]
+  certificates Certificate[]
+
+  @@map("companies")
+}
+
+model DataRequest {
+  id             String           @id @default(uuid()) @db.Uuid
+  subjectId      String           @map("subject_id") @db.Uuid
+  companyId      String           @map("company_id") @db.Uuid
+  status         DataRequestStatus @default(REQUESTED)
+  scope          DataField[]
+  purpose        String
+  idempotencyKey String           @map("idempotency_key")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  acceptedAt     DateTime?        @map("accepted_at")
+
+  subject     Subject      @relation(fields: [subjectId], references: [id])
+  company     Company      @relation(fields: [companyId], references: [id])
+  certificate Certificate?
+  auditEvents AuditEvent[]
+
+  @@unique([subjectId, idempotencyKey])
+  @@index([companyId, status])
+  @@map("data_requests")
+}
+
+model Certificate {
+  id          String            @id @default(uuid()) @db.Uuid
+  requestId   String            @unique @map("request_id") @db.Uuid
+  subjectId   String            @map("subject_id") @db.Uuid
+  companyId   String            @map("company_id") @db.Uuid
+  status      CertificateStatus @default(ACTIVE)
+  scope       DataField[]
+  dataRef     String?           @map("data_ref")
+  payloadHash String?           @map("payload_hash")
+  issuedAt    DateTime          @default(now()) @map("issued_at")
+  revokedAt   DateTime?         @map("revoked_at")
+
+  request DataRequest @relation(fields: [requestId], references: [id])
+  subject Subject     @relation(fields: [subjectId], references: [id])
+  company Company     @relation(fields: [companyId], references: [id])
+
+  @@index([subjectId, status])
+  @@map("certificates")
+}
+
+model AuditEvent {
+  id            String         @id @default(uuid()) @db.Uuid
+  requestId     String         @map("request_id") @db.Uuid
+  certificateId String?        @map("certificate_id") @db.Uuid
+  type          AuditEventType
+  actorType     ActorType      @map("actor_type")
+  actorId       String         @map("actor_id") @db.Uuid
+  at            DateTime       @default(now())
+
+  request DataRequest @relation(fields: [requestId], references: [id])
+
+  @@index([requestId, at])
+  @@map("audit_events")
+}

@@ -1,0 +1,37 @@
+{
+  "name": "drumwave-spec-gate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "POC: gate que confere a entrega de um agente contra a spec congelada (ticket DW-101, solicitação de dados com certificado)",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "api": "node dist/api/src/main.js",
+    "gate": "node dist/gate/src/cli.js",
+    "db:up": "docker compose up -d",
+    "db:migrate": "prisma migrate deploy --schema api/prisma/schema.prisma",
+    "gate:all": "bash scripts/gate-all.sh",
+    "web:build": "npm --prefix web run build"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/swagger": "^11.0.0",
+    "@prisma/client": "^6.16.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "yaml": "^2.7.0"
+  },
+  "prisma": {
+    "schema": "api/prisma/schema.prisma"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "prisma": "^6.16.0",
+    "typescript": "^5.7.0"
+  }
+}

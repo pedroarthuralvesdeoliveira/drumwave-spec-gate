@@ -1,0 +1,123 @@
+import type { ContractDiff } from './types';
+
+interface FlatEntry {
+  type: string;
+}
+
+type Flat = Map<string, FlatEntry>;
+
+const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
+const MAX_DEPTH = 6;
+
+function deref(doc: any, schema: any): any {
+  let current = schema;
+  let guard = 0;
+  while (current && typeof current.$ref === 'string' && guard++ < 10) {
+    const name = current.$ref.split('/').pop() as string;
+    current = doc.components?.schemas?.[name];
+  }
+  return current ?? {};
+}
+
+function typeOf(schema: any): string {
+  if (!schema) return 'unknown';
+  if (schema.type === 'array') {
+    const items = schema.items ?? {};
+    return `array<${items.type ?? 'object'}>`;
+  }
+  if (schema.type) return schema.type;
+  if (schema.properties) return 'object';
+  if (schema.enum) return 'string';
+  return 'unknown';
+}
+
+function enumOf(schema: any): string[] | undefined {
+  if (Array.isArray(schema?.enum)) return schema.enum.map(String);
+  if (schema?.type === 'array' && Array.isArray(schema.items?.enum)) return schema.items.enum.map(String);
+  return undefined;
+}
+
+function walk(doc: any, schema: any, prefix: string, out: Flat, depth: number): void {
+  if (!schema || depth > MAX_DEPTH) return;
+  const resolved = deref(doc, schema);
+  if (resolved.type === 'array' && resolved.items) {
+    const items = deref(doc, resolved.items);
+    if (items.properties) walk(doc, items, `${prefix}[]`, out, depth + 1);
+    return;
+  }
+  if (!resolved.properties) return;
+  for (const [name, rawProp] of Object.entries<any>(resolved.properties)) {
+    const prop = deref(doc, rawProp);
+    const path = prefix ? `${prefix}.${name}` : name;
+    const enumValues = enumOf(prop);
+    const type = typeOf(prop) + (enumValues ? ` enum:${enumValues.join('|')}` : '');
+    out.set(path, { type });
+    if (prop.properties) walk(doc, prop, path, out, depth + 1);
+    if (prop.type === 'array' && prop.items) {
+      const items = deref(doc, prop.items);
+      if (items.properties) walk(doc, items, `${path}[]`, out, depth + 1);
+    }
+  }
+}
+
+/** Achata um documento OpenAPI em pares "local -> tipo", para comparar dois documentos campo a campo. */
+export function flattenOpenApi(doc: any): Flat {
+  const out: Flat = new Map();
+  for (const [path, item] of Object.entries<any>(doc.paths ?? {})) {
+    for (const method of METHODS) {
+      const op = item?.[method];
+      if (!op) continue;
+      const base = `${method.toUpperCase()} ${path}`;
+      out.set(base, { type: 'endpoint' });
+      const body = op.requestBody?.content?.['application/json']?.schema;
+      if (body) {
+        out.set(`${base} > body`, { type: 'request' });
+        walk(doc, body, `${base} > body > `, out, 0);
+      }
+      for (const [status, response] of Object.entries<any>(op.responses ?? {})) {
+        out.set(`${base} > ${status}`, { type: 'response' });
+        const schema = response?.content?.['application/json']?.schema;
+        if (schema) walk(doc, schema, `${base} > ${status} > `, out, 0);
+      }
+    }
+  }
+  return out;
+}
+
+export function diffContracts(specDoc: any, deliveredDoc: any): ContractDiff[] {
+  const a = flattenOpenApi(specDoc);
+  const b = flattenOpenApi(deliveredDoc);
+  const diffs: ContractDiff[] = [];
+
+  for (const [loc, entry] of a) {
+    const other = b.get(loc);
+    if (!other) {
+      diffs.push({
+        kind: 'removed',
+        location: loc,
+        spec: entry.type,
+        text: `A spec pede ${loc} e a entrega não tem.`,
+      });
+      continue;
+    }
+    if (other.type !== entry.type) {
+      diffs.push({
+        kind: 'changed',
+        location: loc,
+        spec: entry.type,
+        delivered: other.type,
+        text: `${loc}: a spec define ${entry.type} e a entrega devolve ${other.type}.`,
+      });
+    }
+  }
+  for (const [loc, entry] of b) {
+    if (a.has(loc)) continue;
+    diffs.push({
+      kind: 'added',
+      location: loc,
+      delivered: entry.type,
+      text: `A entrega acrescenta ${loc}, que não está no contrato congelado.`,
+    });
+  }
+  return diffs;
+}

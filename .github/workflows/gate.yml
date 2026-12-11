@@ -1,0 +1,51 @@
+name: gate
+
+on:
+  push:
+    branches: [main, 'entrega-*']
+  pull_request:
+
+jobs:
+  gate:
+    name: Gate DW-101
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dw
+          POSTGRES_PASSWORD: dw
+          POSTGRES_DB: dwgate
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://dw:dw@127.0.0.1:55432/dwgate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npm run build
+      - name: Gate falhando bloqueia o merge
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            node dist/gate/src/cli.js --delivery entrega-alinhada --run-id ci --label "CI · main"
+          else
+            node dist/gate/src/cli.js --delivery HEAD --run-id ci --label "CI · ${{ github.ref_name }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencia-dw-101
+          path: evidence/
