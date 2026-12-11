@@ -19,10 +19,10 @@ function deref(doc: any, schema: any): any {
   return current ?? {};
 }
 
-function typeOf(schema: any): string {
+function typeOf(doc: any, schema: any): string {
   if (!schema) return 'unknown';
   if (schema.type === 'array') {
-    const items = schema.items ?? {};
+    const items = deref(doc, schema.items ?? {});
     return `array<${items.type ?? 'object'}>`;
   }
   if (schema.type) return schema.type;
@@ -31,10 +31,26 @@ function typeOf(schema: any): string {
   return 'unknown';
 }
 
-function enumOf(schema: any): string[] | undefined {
+function enumOf(doc: any, schema: any): string[] | undefined {
   if (Array.isArray(schema?.enum)) return schema.enum.map(String);
-  if (schema?.type === 'array' && Array.isArray(schema.items?.enum)) return schema.items.enum.map(String);
+  if (schema?.type === 'array' && schema.items) {
+    const items = deref(doc, schema.items);
+    if (Array.isArray(items.enum)) return items.enum.map(String);
+  }
   return undefined;
+}
+
+/** Respostas que o contrato declara, no formato "MÉTODO rota > status". */
+export function declaredResponses(doc: any): Set<string> {
+  const out = new Set<string>();
+  for (const [path, item] of Object.entries<any>(doc.paths ?? {})) {
+    for (const method of METHODS) {
+      const op = item?.[method];
+      if (!op) continue;
+      for (const status of Object.keys(op.responses ?? {})) out.add(`${method.toUpperCase()} ${path} > ${status}`);
+    }
+  }
+  return out;
 }
 
 function walk(doc: any, schema: any, prefix: string, out: Flat, depth: number): void {
@@ -49,8 +65,8 @@ function walk(doc: any, schema: any, prefix: string, out: Flat, depth: number): 
   for (const [name, rawProp] of Object.entries<any>(resolved.properties)) {
     const prop = deref(doc, rawProp);
     const path = prefix ? `${prefix}.${name}` : name;
-    const enumValues = enumOf(prop);
-    const type = typeOf(prop) + (enumValues ? ` enum:${enumValues.join('|')}` : '');
+    const enumValues = enumOf(doc, prop);
+    const type = typeOf(doc, prop) + (enumValues ? ` enum:${enumValues.join('|')}` : '');
     out.set(path, { type });
     if (prop.properties) walk(doc, prop, path, out, depth + 1);
     if (prop.type === 'array' && prop.items) {

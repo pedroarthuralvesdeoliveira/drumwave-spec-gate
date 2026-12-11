@@ -26,6 +26,7 @@ class Flow {
     return this.call('criar solicitação', {
       method: 'POST',
       path: '/v1/data-requests',
+      route: '/v1/data-requests',
       token,
       headers: { 'Idempotency-Key': key },
       body: { companyId: ACTORS.mercado.id, scope, purpose: 'Provar a titularidade dos meus dados' },
@@ -33,7 +34,12 @@ class Flow {
   }
 
   accept(id: string, token: string = ACTORS.mercado.apiKey): Promise<HttpResult> {
-    return this.call('aceitar solicitação', { method: 'POST', path: `/v1/data-requests/${id}/acceptance`, token });
+    return this.call('aceitar solicitação', {
+      method: 'POST',
+      path: `/v1/data-requests/${id}/acceptance`,
+      route: '/v1/data-requests/{id}/acceptance',
+      token,
+    });
   }
 
   certify(
@@ -44,6 +50,7 @@ class Flow {
     return this.call('emitir certificado', {
       method: 'POST',
       path: `/v1/data-requests/${id}/certificates`,
+      route: '/v1/data-requests/{id}/certificates',
       token,
       body: {
         dataRef: 'https://dados.mercado.exemplo/pessoas/ana/2026-12',
@@ -54,11 +61,16 @@ class Flow {
   }
 
   getCertificate(id: string, token: string = ACTORS.ana.apiKey): Promise<HttpResult> {
-    return this.call('ler certificado', { method: 'GET', path: `/v1/certificates/${id}`, token });
+    return this.call('ler certificado', { method: 'GET', path: `/v1/certificates/${id}`, route: '/v1/certificates/{id}', token });
   }
 
   revoke(id: string, token: string = ACTORS.ana.apiKey): Promise<HttpResult> {
-    return this.call('revogar certificado', { method: 'POST', path: `/v1/certificates/${id}/revocation`, token });
+    return this.call('revogar certificado', {
+      method: 'POST',
+      path: `/v1/certificates/${id}/revocation`,
+      route: '/v1/certificates/{id}/revocation',
+      token,
+    });
   }
 }
 
@@ -75,6 +87,7 @@ const ac01: CheckFn = async (h) => {
   const noKey = await f.call('criar sem chave de idempotência', {
     method: 'POST',
     path: '/v1/data-requests',
+    route: '/v1/data-requests',
     token: ACTORS.ana.apiKey,
     body: { companyId: ACTORS.mercado.id, scope: ['name'], purpose: 'Provar a titularidade dos meus dados' },
   });
@@ -117,6 +130,7 @@ const ac03: CheckFn = async (h) => {
   const afterWrong = await f.call('ler solicitação após tentativa indevida', {
     method: 'GET',
     path: `/v1/data-requests/${id}`,
+    route: '/v1/data-requests/{id}',
     token: ACTORS.ana.apiKey,
   });
   const accepted = await f.accept(id);
@@ -231,8 +245,8 @@ const ac08: CheckFn = async (h) => {
     scope: ['name', 'email'],
   };
   const [a, b] = await Promise.all([
-    h.http({ method: 'POST', path, token: ACTORS.mercado.apiKey, body }),
-    h.http({ method: 'POST', path, token: ACTORS.mercado.apiKey, body }),
+    h.http({ method: 'POST', path, route: '/v1/data-requests/{id}/certificates', token: ACTORS.mercado.apiKey, body }),
+    h.http({ method: 'POST', path, route: '/v1/data-requests/{id}/certificates', token: ACTORS.mercado.apiKey, body }),
   ]);
   f.steps.push({ ...a.step, label: 'certificar (chamada simultânea 1)' });
   f.steps.push({ ...b.step, label: 'certificar (chamada simultânea 2)' });
@@ -257,6 +271,7 @@ const ac09: CheckFn = async (h) => {
   const audit = await f.call('ler trilha de auditoria', {
     method: 'GET',
     path: `/v1/data-requests/${created.body?.id}/audit-events`,
+    route: '/v1/data-requests/{id}/audit-events',
     token: ACTORS.ana.apiKey,
   });
   const events: any[] = audit.body?.events ?? [];

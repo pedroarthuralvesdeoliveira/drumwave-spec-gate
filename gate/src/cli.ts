@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { checks } from '../checks/dw101';
-import { diffContracts } from './contract';
+import { declaredResponses, diffContracts } from './contract';
 import { Harness } from './harness';
 import { printSummary, writeEvidence } from './report';
 import { checkScope } from './scope';
@@ -243,6 +243,34 @@ async function main(): Promise<void> {
         });
       }
     }
+    const declared = declaredResponses(specContract);
+    const seen = new Set<string>();
+    for (const c of criteria) {
+      for (const step of c.steps) {
+        const route = step.request.route;
+        if (!route) continue;
+        const key = `${step.request.method} ${route} > ${step.response.status}`;
+        if (declared.has(key) || seen.has(key)) continue;
+        seen.add(key);
+        const diff = {
+          kind: 'added' as const,
+          location: key,
+          delivered: String(step.response.status),
+          text: `A aplicação respondeu ${step.response.status} em ${step.request.method} ${route}, e o contrato não declara esse status.`,
+        };
+        base.contract.diffs.push(diff);
+        base.contract.status = 'FAIL';
+        findings.push({
+          id: `contrato:${key}`,
+          severity: 'blocker',
+          source: 'contract',
+          title: `Resposta não declarada: ${key}`,
+          detail: diff.text,
+          ref: key,
+        });
+      }
+    }
+
     for (const name of registered) {
       if (used.has(name)) continue;
       findings.push({

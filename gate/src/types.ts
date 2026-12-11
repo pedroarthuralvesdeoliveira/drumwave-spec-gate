@@ -44,7 +44,7 @@ export type CheckStatus = 'PASS' | 'FAIL' | 'BLOCKED';
 
 export interface HttpStep {
   label: string;
-  request: { method: string; path: string; headers?: Record<string, string>; body?: unknown };
+  request: { method: string; path: string; route?: string; headers?: Record<string, string>; body?: unknown };
   response: { status: number; body: unknown };
 }
 

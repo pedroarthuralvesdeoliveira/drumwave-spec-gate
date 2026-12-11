@@ -36,6 +36,8 @@ export const ACTORS = {
 export interface HttpCall {
   method: string;
   path: string;
+  /** Rota do contrato (ex.: /v1/data-requests/{id}/acceptance), para conferir se a resposta está declarada. */
+  route?: string;
   token?: string;
   headers?: Record<string, string>;
   body?: unknown;
@@ -107,7 +109,7 @@ export class Harness {
     }
     const step: HttpStep = {
       label: `${call.method} ${call.path}`,
-      request: { method: call.method, path: call.path, headers, body: call.body },
+      request: { method: call.method, path: call.path, route: call.route, headers, body: call.body },
       response: { status: res.status, body },
     };
     return { status: res.status, body, step };
