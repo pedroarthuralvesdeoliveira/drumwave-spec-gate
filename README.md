@@ -46,7 +46,7 @@ Os quatro primeiros são o tipo de erro que passa em review cansado. A entrega c
 
 DW-101: solicitação de dados com certificado. A pessoa pede à empresa os dados que ela tem sobre ela; quando a empresa aceita, os dados se ligam a um certificado que prova que são dela. O certificado guarda a referência e o hash do dado, nunca o valor, porque a DrumWave não armazena os dados.
 
-As regras de negócio, os TBDs decididos e os nove critérios estão em [`specs/DW-101.yaml`](specs/DW-101.yaml). As decisões de produto que a POC assume estão nas issues [#1](https://github.com/pedroarthuralvesdeoliveira/drumwave-spec-gate/issues/1), [#2](https://github.com/pedroarthuralvesdeoliveira/drumwave-spec-gate/issues/2) e [#3](https://github.com/pedroarthuralvesdeoliveira/drumwave-spec-gate/issues/3). A [#4](https://github.com/pedroarthuralvesdeoliveira/drumwave-spec-gate/issues/4) continua aberta, e é ela que mostra o gate bloqueando.
+As regras de negócio, os TBDs decididos e os nove critérios estão em [`specs/DW-101.yaml`](specs/DW-101.yaml). As decisões de produto que a POC assume estão nas issues [#1](https://github.com/pedroarthuralvesdeoliveira/drumwave-spec-gate/issues/1), [#2](https://github.com/pedroarthuralvesdeoliveira/drumwave-spec-gate/issues/2) e [#3](https://github.com/pedroarthuralvesdeoliveira/drumwave-spec-gate/issues/3), fechadas com a decisão registrada. A [#4](https://github.com/pedroarthuralvesdeoliveira/drumwave-spec-gate/issues/4) segue aberta de propósito: é um TBD de um ticket futuro (DW-102, recusa da solicitação), fora do escopo desta entrega. O bloqueio da primeira execução vem dos TBDs 01 a 03 antes de serem decididos, e é isso que a evidência `tbd-aberto` mostra.
 
 ## Como rodar
 
