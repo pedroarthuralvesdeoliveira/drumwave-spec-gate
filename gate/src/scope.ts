@@ -8,12 +8,10 @@ export interface ScopeResult {
 }
 
 function globToRegex(pattern: string): RegExp {
-  const escaped = pattern
-    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*\//g, '(?:.*/)?')
-    .replace(/\*\*/g, '.*')
-    .replace(/\*/g, '[^/]*');
-  return new RegExp(`^${escaped}$`);
+  // "**/" vira "(?:.*/)?" (zero ou mais pastas), "**" vira ".*" e "*" vira "[^/]*".
+  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  const marked = escaped.replace(/\*\*\//g, '\u0001').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*');
+  return new RegExp(`^${marked.replace(/\u0001/g, '(?:.*/)?').replace(/\u0000/g, '.*')}$`);
 }
 
 export function matchesAny(file: string, patterns: string[]): boolean {

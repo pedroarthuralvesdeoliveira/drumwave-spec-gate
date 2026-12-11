@@ -28,6 +28,6 @@ export class AppLogger {
     const line = JSON.stringify({ at: new Date().toISOString(), level, context: this.context, event, ...data });
     if (logSink.length >= MAX_LINES) logSink.shift();
     logSink.push(line);
-    process.stdout.write(`${line}\n`);
+    if (process.env.LOG_SILENT !== '1') process.stdout.write(`${line}\n`);
   }
 }

@@ -56,6 +56,7 @@ export class Harness {
   baseUrl = '';
 
   async boot(): Promise<void> {
+    process.env.LOG_SILENT = '1';
     this.app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
     configureApp(this.app);
     await this.app.listen(0, '127.0.0.1');

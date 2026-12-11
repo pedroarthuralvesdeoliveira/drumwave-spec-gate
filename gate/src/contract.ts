@@ -12,9 +12,18 @@ const MAX_DEPTH = 6;
 function deref(doc: any, schema: any): any {
   let current = schema;
   let guard = 0;
-  while (current && typeof current.$ref === 'string' && guard++ < 10) {
-    const name = current.$ref.split('/').pop() as string;
-    current = doc.components?.schemas?.[name];
+  while (current && guard++ < 10) {
+    if (typeof current.$ref === 'string') {
+      const name = current.$ref.split('/').pop() as string;
+      current = doc.components?.schemas?.[name];
+      continue;
+    }
+    // O Swagger envolve enums em allOf: [{ $ref }]; com uma entrada só, é a própria referência.
+    if (Array.isArray(current.allOf) && current.allOf.length === 1) {
+      current = current.allOf[0];
+      continue;
+    }
+    break;
   }
   return current ?? {};
 }
@@ -135,5 +144,12 @@ export function diffContracts(specDoc: any, deliveredDoc: any): ContractDiff[] {
       text: `A entrega acrescenta ${loc}, que não está no contrato congelado.`,
     });
   }
-  return diffs;
+  // Rota que entrou ou saiu inteira já está no achado da rota: os campos dela não viram achados separados.
+  const wholeRoutes = new Set(
+    diffs.filter((d) => d.kind !== 'changed' && !d.location.includes(' > ')).map((d) => d.location),
+  );
+  return diffs.filter((d) => {
+    const route = d.location.split(' > ')[0];
+    return d.location === route || !wholeRoutes.has(route);
+  });
 }
