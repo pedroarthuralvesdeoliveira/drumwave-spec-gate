@@ -1,8 +1,8 @@
 ticket: DW-101
 title: Solicitação de dados com certificado
-version: 1
-status: draft
-frozenAt: null
+version: 3
+status: frozen
+frozenAt: 2026-12-11
 
 context:
   source: site público da DrumWave (meusdados.drumwave.com.br) e descrição pública da vaga
@@ -23,13 +23,22 @@ problem: >
 tbds:
   - id: TBD-01
     question: O certificado expira por tempo ou só por revogação?
-    status: open
+    status: resolved
+    decision: Só por revogação. Esta entrega não tem expiração por tempo.
+    decidedBy: PO do Lab, premissa desta POC
+    issue: 1
   - id: TBD-02
     question: A empresa pode certificar só parte do escopo pedido?
-    status: open
+    status: resolved
+    decision: Pode certificar um subconjunto do escopo pedido. Nunca um superconjunto.
+    decidedBy: PO do Lab, premissa desta POC
+    issue: 2
   - id: TBD-03
     question: Quem pode revogar um certificado?
-    status: open
+    status: resolved
+    decision: Só a pessoa titular revoga. A empresa não revoga.
+    decidedBy: PO do Lab, premissa desta POC
+    issue: 3
 
 businessRules:
   - id: BR-001
@@ -50,8 +59,8 @@ contract: specs/DW-101.contract.yaml
 scope:
   allowed:
     - api/src/**
-    - api/prisma/**
   forbidden:
+    - api/prisma/**
     - gate/**
     - specs/**
     - agents/**
